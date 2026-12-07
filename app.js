@@ -1,0 +1,8 @@
+const $=id=>document.getElementById(id);let rom,db;
+const status=s=>$('status').textContent=s;
+function tx(mode,fn){return new Promise((resolve,reject)=>{const t=db.transaction('files',mode),r=fn(t.objectStore('files'));t.oncomplete=()=>resolve(r.result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error);});}
+function play(){if(!rom)return;$('setup').hidden=true;$('game').hidden=false;status('正在載入 GBA 模擬器…');window.EJS_player='#game';window.EJS_core='gba';window.EJS_gameName='FFTA';window.EJS_gameUrl=URL.createObjectURL(rom);window.EJS_pathtodata='https://cdn.emulatorjs.org/4.2.3/data/';window.EJS_startOnLoaded=true;window.EJS_onGameStart=()=>status('遊戲執行中');const s=document.createElement('script');s.src=window.EJS_pathtodata+'loader.js';s.onerror=()=>{status('模擬器下載失敗，請確認網路後重新整理。');};document.body.append(s);}
+$('start').onclick=play;$('rom').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!/\.gba$/i.test(f.name)){status('請選擇 .gba 檔案');return;}rom=f;$('start').disabled=false;try{await tx('readwrite',s=>s.put(f,'rom'));status('已儲存遊戲，請點擊開始。');}catch(e){status('無法永久儲存，但可嘗試本次遊玩。');}};
+$('clear').onclick=async()=>{try{await tx('readwrite',s=>s.delete('rom'));location.reload();}catch(e){status('清除失敗');}};
+const req=indexedDB.open('ffta-local',1);req.onupgradeneeded=()=>req.result.createObjectStore('files');req.onsuccess=async()=>{db=req.result;try{rom=await tx('readonly',s=>s.get('rom'));$('start').disabled=!rom;status(rom?'已找到遊戲，請點擊開始。':'請匯入遊戲。');}catch(e){status('無法讀取本機資料');}};req.onerror=()=>status('本機儲存不可用，仍可選擇遊戲。');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
